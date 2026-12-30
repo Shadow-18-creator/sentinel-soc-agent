@@ -23,6 +23,75 @@ Sentinel is a full-stack Security Operations Center (SOC) agent that monitors ap
 - **Attack Simulator (`backend/app/simulator.py`)**: Interactive multi-stage attack scenarios
 - **Frontend (`frontend/`)**: React + Vite SOC Command Center dashboard
 
+### Event-to-Action Pipeline
+
+```mermaid
+flowchart LR
+  A[Logs: Auth / API / Server] --> B[FastAPI Ingestion & OpenSearch]
+  B --> C[Threat Intel Enrichment]
+  C --> D[Detection Rules + Statistical Anomaly]
+  D --> E[Incident Correlation & Risk Scoring]
+  E --> F[AI Investigator Explanation]
+  F --> G[Deterministic Policy Engine]
+  G --> H{Human Admin Approval}
+  H -->|Approve| I[Execute Reversible Playbook]
+  H -->|Reject| J[Record Rejection]
+  I --> K[Immutable Audit Trail]
+  J --> K
+```
+
+## Example Simulated Incident (High / Critical Severity)
+
+1. Multiple failed login attempts are detected from a known Tor exit node (`185.220.101.42`).
+2. A successful login follows from an unusual geography (`DE` vs baseline `US`) for `alex.chen`.
+3. Sentinel correlates both events into a single multi-stage incident with MITRE ATT&CK mapping (`T1110.001`, `T1078`, `T1190`).
+4. The AI Investigator explains the sequence and recommends temporary account suspension and IP blocking.
+5. The deterministic policy engine verifies the action is allowed and queues it for human approval.
+6. An admin approves the action in the SOC dashboard; Sentinel executes it and records an immutable audit event.
+7. The admin can roll back the suspension or unblock the IP at any time from **Approvals** or **Enforcement State**.
+
+## MITRE ATT&CK Detection Rules
+
+| Rule | Tactic | Technique | Default Threshold | Severity |
+|------|--------|-----------|-------------------|----------|
+| Brute-Force Authentication Attempts | Credential Access | `T1110.001` | 5 failed logins / 15m | High |
+| Unusual Login Location / Travel Anomaly | Initial Access | `T1078` | Country mismatch vs baseline | High |
+| Statistical API Activity Anomaly | Discovery | `T1046` | 8 reqs / 10m (z-score ≥ 2 or ≥ 45% errors) | High / Critical |
+| Known Malicious IP / Threat Intel Hit | Initial Access | `T1190` | Reputation score ≥ 70 | Critical |
+| Privilege Escalation / Admin Probe | Privilege Escalation | `T1548` | 2 unauthorized probes / 20m | High |
+
+## Project Structure
+
+```text
+sentinel/
+├── backend/
+│   ├── app/
+│   │   ├── main.py             # FastAPI routes & startup seeding
+│   │   ├── config.py           # Environment configuration & guardrails
+│   │   ├── models.py           # SQLAlchemy schema
+│   │   ├── database.py         # DB init, default rules, playbooks, accounts
+│   │   ├── detection.py        # Deterministic & statistical detection engine
+│   │   ├── threat_intel.py     # IP reputation + optional AbuseIPDB lookup
+│   │   ├── correlation.py      # Incident correlation & 0-100 risk scoring
+│   │   ├── ai_investigator.py  # Gemini / OpenAI + deterministic fallback
+│   │   ├── policy_engine.py    # Safety allowlist & protected-account guardrails
+│   │   ├── playbooks.py        # Approval, execution & rollback logic
+│   │   ├── search_index.py     # OpenSearch indexing adapter
+│   │   ├── tasks.py            # Celery background worker task
+│   │   └── simulator.py        # Built-in attack scenarios
+│   ├── Dockerfile
+│   └── requirements.txt
+├── frontend/
+│   ├── src/
+│   │   ├── App.jsx             # SOC Command Center dashboard
+│   │   ├── api.js              # Backend API client
+│   │   └── index.css           # Dark SOC theme styles
+│   ├── Dockerfile
+│   └── package.json
+├── docker-compose.yml
+└── .env.example
+```
+
 ## Quickstart (Local Zero-Config Mode)
 
 ### 1. Start Backend
